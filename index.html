@@ -479,11 +479,21 @@ function load(d){
   chip('live','Live · '+rs.length+' runs');$('feedNote').textContent='● LIVE';$('feedNote').style.color='var(--ok)';
   $('updTxt').textContent='Updated '+tFmt.format(new Date()).slice(0,5);renderAll();
 }
+
+/* on-page key box (prompt() is blocked on projectors, smart TVs and in-app browsers) */
+function askKey(){
+  if(document.getElementById('keyBox'))return;
+  const b=document.createElement('div');b.id='keyBox';
+  b.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(2,8,20,.78)';
+  b.innerHTML='<form style="background:#0b1a33;border:1px solid #2a5aa8;border-radius:14px;padding:22px;width:min(420px,90vw);color:#dfe9ff;font:14px system-ui"><div style="font-size:16px;margin-bottom:6px">Enter your RAJU key</div><div style="opacity:.7;font-size:12px;margin-bottom:12px">Saved on this device only.</div><input id="keyIn" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #2a5aa8;background:#06101f;color:#fff;font-size:15px"><button style="margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#1F5BD6;color:#fff;font-size:15px">Save and connect</button></form>';
+  document.body.appendChild(b);
+  b.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const k=(document.getElementById('keyIn').value||'').trim();if(!k)return;try{localStorage.setItem('raju_key',k)}catch(_){window.__rajuKey=k}b.remove();refresh()});
+  setTimeout(()=>{try{document.getElementById('keyIn').focus()}catch(_){}},50);
+}
 async function refresh(){
   chip('','Checking');
-  let key='';try{key=localStorage.getItem('raju_key')||''}catch(e){}
-  if(!key){key=(prompt('Enter your RAJU key (saved on this device only)')||'').trim();if(key){try{localStorage.setItem('raju_key',key)}catch(e){}}}
-  if(!key){chip('warn','Key needed');return}
+  let key=window.__rajuKey||'';try{key=localStorage.getItem('raju_key')||key}catch(e){}
+  if(!key){askKey();chip('warn','Key needed');return}
   try{const r=await fetch('https://solutionsbyred.app.n8n.cloud/webhook/raju-data?key='+encodeURIComponent(key),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const d=await r.json();
     if(d.error){try{localStorage.removeItem('raju_key')}catch(e){}chip('warn','Wrong key, tap Check for new run');return}
     load(d)}
