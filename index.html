@@ -151,6 +151,15 @@ nav{width:210px;flex:none;border:1px solid var(--line);border-radius:6px;backgro
 .primary{border:1px solid var(--glow);background:#0C2A4E;color:#EAF6FF;border-radius:6px;padding:9px 14px;font-weight:700;font-size:14px}
 .small{font-size:12px;color:var(--mute)}
 .detail{position:absolute;right:10px;top:66px;width:520px;max-height:760px;border:1px solid var(--glow);border-radius:10px;background:#050F20F5;box-shadow:0 0 40px #0E3E70;padding:14px;display:flex;flex-direction:column;gap:10px;z-index:6}
+.chats{position:absolute;left:10px;top:66px;width:520px;max-height:760px;border:1px solid var(--glow);border-radius:10px;background:#050F20F5;box-shadow:0 0 40px #0E3E70;padding:14px;display:flex;flex-direction:column;gap:10px;z-index:7}
+.chats .list{overflow:auto;display:flex;flex-direction:column;gap:8px}
+.chat{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel)}
+.chat .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.chat .top small{font-weight:400;color:var(--mute)}
+.chat .live{color:var(--ok);font-size:11px;font-weight:700}
+.chat .msg{font-size:13px;line-height:1.45;margin-top:4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.chat .msg b{color:var(--glow);font-weight:600}
+.stage.narrow .chats{position:fixed;left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:80vh}
 .detail .body{overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .feeditem{width:100%;color:var(--ink);text-align:left}
 .feeditem:hover{border-color:var(--glow)}
@@ -212,6 +221,7 @@ body[data-call="error"] #askHint,body[data-call="error"] #talkSub{color:var(--wa
     <div class="clock"><p id="dateTxt">—</p><p id="timeTxt">--:--:--</p></div>
     <div class="who">
       <span class="chip" id="liveChip">Loading</span>
+      <button class="ghost" id="chatsBtn" type="button">Live chats <span id="chatsBadge" style="display:none;margin-left:4px;background:var(--ok);color:#021;border-radius:9px;padding:0 6px;font-size:11px"></span></button>
       <button class="ghost" id="refreshBtn">Check for new run</button>
       <span class="pill" style="font-family:var(--body);font-size:13px;letter-spacing:0">Ebrahim</span>
     </div>
@@ -288,6 +298,11 @@ body[data-call="error"] #askHint,body[data-call="error"] #talkSub{color:var(--wa
 </div>
 
 
+
+<section class="chats" id="chatsBox" hidden aria-label="Bo Khaled live chats">
+  <header style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="h" style="font-size:11px">BO KHALED · LIVE CHATS <small id="chatsUpd"></small></p><button class="ghost" id="chatsClose" type="button">Close</button></header>
+  <div class="list" id="chatsList"><p class="small">Loading…</p></div>
+</section>
 
 <section class="detail" id="detail" hidden aria-label="Run detail">
   <header style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p class="h" style="font-size:11px" id="detailTitle">RUN</p><div style="display:flex;gap:6px"><button class="ghost" id="detailClose">Close</button></div></header>
@@ -513,6 +528,27 @@ function openRun(r){
 }
 $('detailClose').onclick=()=>$('detail').hidden=true;
 $('cmdLatest').onclick=()=>{if(latest)openRun(latest)};
+
+/* Bo Khaled live chats */
+let chatsTimer=null;
+
+async function loadChats(){
+  let key=window.__rajuKey||'';try{key=localStorage.getItem('raju_key')||key}catch(e){}
+  if(!key){askKey();return}
+  try{const r=await fetch('https://solutionsbyred.app.n8n.cloud/webhook/raju-chats?key='+encodeURIComponent(key),{cache:'no-store'});if(!r.ok)throw new Error(r.status);const d=await r.json();
+    if(d.error){$('chatsList').innerHTML='<p class="small">Wrong key.</p>';return}
+    const chats=d.chats||[];const live=chats.filter(c=>c.live).length;
+    $('chatsBadge').style.display=live?'inline':'none';$('chatsBadge').textContent=live;
+    $('chatsUpd').textContent=' · '+tFmt.format(new Date()).slice(0,5);
+    if(!chats.length){$('chatsList').innerHTML='<p class="small">No chats yet.</p>';return}
+    $('chatsList').innerHTML=chats.map(c=>{const when=c.start?tFmt.format(new Date(c.start*1000)).slice(0,5)+' · '+new Date(c.start*1000).toLocaleDateString('en-GB',{timeZone:'Asia/Kuwait',day:'numeric',month:'short'}):'';
+      const msgs=(c.last||[]).map(m=>'<div class="msg" dir="auto"><b>'+esc(m.who)+':</b> '+esc(m.text)+'</div>').join('');
+      return '<div class="chat"><div class="top"><span>'+esc(c.name)+(c.title?' <small>· '+esc(c.title)+'</small>':'')+'</span><span>'+(c.live?'<span class="live">● LIVE</span> ':'')+'<small>'+when+'</small></span></div>'+msgs+'</div>'}).join('');
+  }catch(e){$('chatsList').innerHTML='<p class="small">Could not load chats ('+esc(String(e&&e.message||e).slice(0,30))+')</p>'}
+}
+$('chatsBtn').onclick=()=>{const b=$('chatsBox');b.hidden=!b.hidden;if(!b.hidden){loadChats();clearInterval(chatsTimer);chatsTimer=setInterval(()=>{if(!$('chatsBox').hidden&&document.visibilityState==='visible')loadChats()},20000)}else clearInterval(chatsTimer)};
+$('chatsClose').onclick=()=>{$('chatsBox').hidden=true;clearInterval(chatsTimer)};
+loadChats();setInterval(()=>{if(document.visibilityState==='visible'&&$('chatsBox').hidden)loadChats()},120000);
 
 /* full screen + keep awake */
 $('fsBtn').onclick=async()=>{const d=document,el=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement){await (d.exitFullscreen||d.webkitExitFullscreen).call(d)}else if(el.requestFullscreen){await el.requestFullscreen()}else if(el.webkitRequestFullscreen){el.webkitRequestFullscreen()}else throw 0}catch(e){$('fsBtn').textContent='Share → Add to Home Screen'}setTimeout(fit,300)
